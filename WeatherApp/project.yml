@@ -1,0 +1,24 @@
+name: WeatherApp
+options:
+  bundleIdPrefix: com.weather
+  deploymentTarget:
+    iOS: "15.0"
+  xcodeVersion: "15.0"
+settings:
+  base:
+    INFOPLIST_FILE: WeatherApp/Info.plist
+    GENERATE_INFOPLIST_FILE: false
+targets:
+  WeatherApp:
+    type: application
+    platform: iOS
+    sources:
+      - WeatherApp
+    settings:
+      base:
+        INFOPLIST_FILE: WeatherApp/Info.plist
+        GENERATE_INFOPLIST_FILE: false
+        PRODUCT_BUNDLE_IDENTIFIER: com.weather.WeatherApp
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
