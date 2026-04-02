@@ -2,20 +2,17 @@ import Foundation
 
 enum WeatherError: Error, LocalizedError {
     case invalidURL
-    case networkError(Error)
-    case decodingError(Error)
     case httpError(Int)
+    case decodingError(Error)
 
     var errorDescription: String? {
         switch self {
         case .invalidURL:
             return "Неверный URL запроса"
-        case .networkError(let error):
-            return "Ошибка сети: \(error.localizedDescription)"
-        case .decodingError:
-            return "Ошибка обработки данных"
         case .httpError(let code):
             return "Ошибка сервера: \(code)"
+        case .decodingError:
+            return "Ошибка обработки данных"
         }
     }
 }
@@ -25,47 +22,26 @@ final class WeatherService {
     private let apiKey = "fa8b3df74d4042b9aa7135114252304"
     private let baseURL = "https://api.weatherapi.com/v1"
     private let session: URLSession
-    private let decoder: JSONDecoder
+    private let decoder = JSONDecoder()
 
     init(session: URLSession = .shared) {
         self.session = session
-        self.decoder = JSONDecoder()
     }
 
-    /// Fetches 3-day forecast for given coordinates.
-    func fetchForecast(lat: Double, lon: Double, completion: @escaping (Result<ForecastResponse, WeatherError>) -> Void) {
+    func fetchForecast(lat: Double, lon: Double) async throws -> ForecastResponse {
         let urlString = "\(baseURL)/forecast.json?key=\(apiKey)&q=\(lat),\(lon)&days=3&lang=ru"
-        fetch(urlString: urlString, completion: completion)
-    }
+        guard let url = URL(string: urlString) else { throw WeatherError.invalidURL }
 
-    private func fetch<T: Decodable>(urlString: String, completion: @escaping (Result<T, WeatherError>) -> Void) {
-        guard let url = URL(string: urlString) else {
-            completion(.failure(.invalidURL))
-            return
+        let (data, response) = try await session.data(from: url)
+
+        if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
+            throw WeatherError.httpError(httpResponse.statusCode)
         }
 
-        session.dataTask(with: url) { [decoder] data, response, error in
-            if let error = error {
-                DispatchQueue.main.async { completion(.failure(.networkError(error))) }
-                return
-            }
-
-            if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
-                DispatchQueue.main.async { completion(.failure(.httpError(httpResponse.statusCode))) }
-                return
-            }
-
-            guard let data = data else {
-                DispatchQueue.main.async { completion(.failure(.networkError(URLError(.badServerResponse)))) }
-                return
-            }
-
-            do {
-                let result = try decoder.decode(T.self, from: data)
-                DispatchQueue.main.async { completion(.success(result)) }
-            } catch {
-                DispatchQueue.main.async { completion(.failure(.decodingError(error))) }
-            }
-        }.resume()
+        do {
+            return try decoder.decode(ForecastResponse.self, from: data)
+        } catch {
+            throw WeatherError.decodingError(error)
+        }
     }
 }

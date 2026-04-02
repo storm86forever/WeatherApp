@@ -1,27 +1,38 @@
 import UIKit
 
-final class ImageLoader {
+actor ImageLoader {
 
     static let shared = ImageLoader()
 
-    private let cache = NSCache<NSURL, UIImage>()
+    private var cache: [URL: UIImage] = [:]
+    private var inFlight: [URL: Task<UIImage?, Never>] = [:]
 
-    private init() {}
-
-    /// Loads image from URL with in-memory caching. Returns the URL so caller can verify cell hasn't been reused.
-    func loadImage(from url: URL, completion: @escaping (URL, UIImage?) -> Void) {
-        if let cached = cache.object(forKey: url as NSURL) {
-            completion(url, cached)
-            return
+    func loadImage(from url: URL) async -> UIImage? {
+        if let cached = cache[url] {
+            return cached
         }
 
-        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-            guard let data = data, let image = UIImage(data: data) else {
-                DispatchQueue.main.async { completion(url, nil) }
-                return
+        // Deduplicate concurrent requests for the same URL
+        if let existing = inFlight[url] {
+            return await existing.value
+        }
+
+        let task = Task<UIImage?, Never> {
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  let image = UIImage(data: data) else {
+                return nil
             }
-            self?.cache.setObject(image, forKey: url as NSURL)
-            DispatchQueue.main.async { completion(url, image) }
-        }.resume()
+            return image
+        }
+
+        inFlight[url] = task
+        let image = await task.value
+        inFlight[url] = nil
+
+        if let image {
+            cache[url] = image
+        }
+
+        return image
     }
 }

@@ -2,18 +2,17 @@ import Foundation
 
 // MARK: - Shared
 
-struct WeatherLocation: Decodable {
+struct WeatherLocation: Decodable, Sendable {
     let name: String
     let region: String
     let country: String
 }
 
-struct WeatherCondition: Decodable {
+struct WeatherCondition: Decodable, Sendable {
     let text: String
     let icon: String
     let code: Int
 
-    /// Converts protocol-relative "//cdn..." URL to "https://cdn..." with @2x size.
     var iconURL: URL? {
         let urlString = icon.hasPrefix("//") ? "https:\(icon)" : icon
         let highRes = urlString.replacingOccurrences(of: "/64x64/", with: "/128x128/")
@@ -21,14 +20,9 @@ struct WeatherCondition: Decodable {
     }
 }
 
-// MARK: - Current Weather Response
+// MARK: - Current Weather
 
-struct CurrentWeatherResponse: Decodable {
-    let location: WeatherLocation
-    let current: CurrentWeather
-}
-
-struct CurrentWeather: Decodable {
+struct CurrentWeather: Decodable, Sendable {
     let tempC: Double
     let feelslikeC: Double
     let humidity: Int
@@ -46,23 +40,23 @@ struct CurrentWeather: Decodable {
 
 // MARK: - Forecast Response
 
-struct ForecastResponse: Decodable {
+struct ForecastResponse: Decodable, Sendable {
     let location: WeatherLocation
     let current: CurrentWeather
     let forecast: Forecast
 }
 
-struct Forecast: Decodable {
+struct Forecast: Decodable, Sendable {
     let forecastday: [ForecastDay]
 }
 
-struct ForecastDay: Decodable {
+struct ForecastDay: Decodable, Sendable {
     let date: String
     let day: DaySummary
     let hour: [HourWeather]
 }
 
-struct DaySummary: Decodable {
+struct DaySummary: Decodable, Sendable {
     let maxtempC: Double
     let mintempC: Double
     let condition: WeatherCondition
@@ -74,7 +68,7 @@ struct DaySummary: Decodable {
     }
 }
 
-struct HourWeather: Decodable {
+struct HourWeather: Decodable, Sendable {
     let time: String
     let tempC: Double
     let condition: WeatherCondition
@@ -85,7 +79,6 @@ struct HourWeather: Decodable {
         case condition
     }
 
-    /// Extracts hour string like "14:00" from "2026-04-02 14:00".
     var hourString: String {
         let components = time.split(separator: " ")
         guard components.count == 2 else { return time }

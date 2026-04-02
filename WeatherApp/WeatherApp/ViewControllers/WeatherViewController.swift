@@ -2,10 +2,16 @@ import UIKit
 
 final class WeatherViewController: UIViewController {
 
-    // MARK: - Sections
+    // MARK: - Types
 
-    private enum Section: Int, CaseIterable {
+    private enum Section: Int, CaseIterable, Hashable {
         case current, hourly, daily
+    }
+
+    private enum Item: Hashable {
+        case current(id: String)
+        case hourly(time: String)
+        case daily(date: String)
     }
 
     // MARK: - Properties
@@ -16,22 +22,8 @@ final class WeatherViewController: UIViewController {
     // MARK: - UI
 
     private let gradientView = GradientView()
-
-    private lazy var collectionView: UICollectionView = {
-        let cv = UICollectionView(frame: .zero, collectionViewLayout: createLayout())
-        cv.backgroundColor = .clear
-        cv.dataSource = self
-        cv.showsVerticalScrollIndicator = false
-        cv.register(CurrentWeatherCell.self, forCellWithReuseIdentifier: CurrentWeatherCell.reuseID)
-        cv.register(HourlyForecastCell.self, forCellWithReuseIdentifier: HourlyForecastCell.reuseID)
-        cv.register(DailyForecastCell.self, forCellWithReuseIdentifier: DailyForecastCell.reuseID)
-        cv.register(
-            SectionHeaderView.self,
-            forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader,
-            withReuseIdentifier: SectionHeaderView.reuseID
-        )
-        return cv
-    }()
+    private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: createLayout())
+    private lazy var dataSource = makeDataSource()
 
     private let loadingIndicator: UIActivityIndicatorView = {
         let indicator = UIActivityIndicatorView(style: .large)
@@ -50,16 +42,43 @@ final class WeatherViewController: UIViewController {
         return label
     }()
 
-    private let retryButton: UIButton = {
-        let button = UIButton(type: .system)
-        button.setTitle("Повторить", for: .normal)
-        button.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
-        button.setTitleColor(.white, for: .normal)
-        button.backgroundColor = UIColor.white.withAlphaComponent(0.2)
-        button.layer.cornerRadius = 12
+    private lazy var retryButton: UIButton = {
+        var config = UIButton.Configuration.filled()
+        config.title = "Повторить"
+        config.baseBackgroundColor = UIColor.white.withAlphaComponent(0.2)
+        config.baseForegroundColor = .white
+        config.cornerStyle = .medium
+        let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
+            self?.viewModel.loadWeather()
+        })
         button.isHidden = true
         return button
     }()
+
+    // MARK: - Cell Registrations
+
+    private lazy var currentCellRegistration = UICollectionView.CellRegistration<CurrentWeatherCell, WeatherData> { cell, _, data in
+        cell.configure(location: data.location, current: data.current, localizedCityName: data.localizedCityName)
+    }
+
+    private lazy var hourlyCellRegistration = UICollectionView.CellRegistration<HourlyForecastCell, (hour: HourWeather, isNow: Bool)> { cell, _, item in
+        cell.configure(hour: item.hour, isNow: item.isNow)
+    }
+
+    private lazy var dailyCellRegistration = UICollectionView.CellRegistration<DailyForecastCell, (day: ForecastDay, isToday: Bool)> { cell, _, item in
+        cell.configure(forecastDay: item.day, isToday: item.isToday)
+    }
+
+    private lazy var headerRegistration = UICollectionView.SupplementaryRegistration<SectionHeaderView>(
+        elementKind: UICollectionView.elementKindSectionHeader
+    ) { [weak self] header, _, indexPath in
+        guard let section = Section(rawValue: indexPath.section) else { return }
+        switch section {
+        case .current: break
+        case .hourly: header.configure(title: "Почасовой прогноз")
+        case .daily: header.configure(title: "Прогноз на 3 дня")
+        }
+    }
 
     // MARK: - Lifecycle
 
@@ -75,6 +94,9 @@ final class WeatherViewController: UIViewController {
     // MARK: - Setup
 
     private func setupUI() {
+        collectionView.backgroundColor = .clear
+        collectionView.showsVerticalScrollIndicator = false
+
         [gradientView, collectionView, loadingIndicator, errorLabel, retryButton].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview($0)
@@ -104,8 +126,6 @@ final class WeatherViewController: UIViewController {
             retryButton.widthAnchor.constraint(equalToConstant: 160),
             retryButton.heightAnchor.constraint(equalToConstant: 44)
         ])
-
-        retryButton.addTarget(self, action: #selector(retryTapped), for: .touchUpInside)
     }
 
     private func bindViewModel() {
@@ -130,7 +150,7 @@ final class WeatherViewController: UIViewController {
             errorLabel.isHidden = true
             retryButton.isHidden = true
             weatherData = data
-            collectionView.reloadData()
+            applySnapshot(data: data)
 
         case .error(let message):
             loadingIndicator.stopAnimating()
@@ -141,27 +161,65 @@ final class WeatherViewController: UIViewController {
         }
     }
 
-    @objc private func retryTapped() {
-        viewModel.loadWeather()
+    // MARK: - DiffableDataSource
+
+    private func makeDataSource() -> UICollectionViewDiffableDataSource<Section, Item> {
+        let dataSource = UICollectionViewDiffableDataSource<Section, Item>(collectionView: collectionView) {
+            [weak self] collectionView, indexPath, item -> UICollectionViewCell? in
+            guard let self, let data = self.weatherData else { return nil }
+
+            switch item {
+            case .current:
+                return collectionView.dequeueConfiguredReusableCell(using: self.currentCellRegistration, for: indexPath, item: data)
+
+            case .hourly(let time):
+                guard let hour = data.hourlyForecast.first(where: { $0.time == time }) else { return nil }
+                let isNow = data.hourlyForecast.first?.time == time
+                return collectionView.dequeueConfiguredReusableCell(using: self.hourlyCellRegistration, for: indexPath, item: (hour, isNow))
+
+            case .daily(let date):
+                guard let day = data.dailyForecast.first(where: { $0.date == date }) else { return nil }
+                let isToday = data.dailyForecast.first?.date == date
+                return collectionView.dequeueConfiguredReusableCell(using: self.dailyCellRegistration, for: indexPath, item: (day, isToday))
+            }
+        }
+
+        dataSource.supplementaryViewProvider = { [weak self] collectionView, kind, indexPath in
+            guard let self else { return nil }
+            return collectionView.dequeueConfiguredReusableSupplementary(using: self.headerRegistration, for: indexPath)
+        }
+
+        return dataSource
+    }
+
+    private func applySnapshot(data: WeatherData) {
+        var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
+        snapshot.appendSections(Section.allCases)
+
+        snapshot.appendItems([.current(id: data.location.name)], toSection: .current)
+        snapshot.appendItems(data.hourlyForecast.map { .hourly(time: $0.time) }, toSection: .hourly)
+        snapshot.appendItems(data.dailyForecast.map { .daily(date: $0.date) }, toSection: .daily)
+
+        dataSource.apply(snapshot, animatingDifferences: false)
     }
 
     // MARK: - Layout
 
     private func createLayout() -> UICollectionViewCompositionalLayout {
-        UICollectionViewCompositionalLayout { [weak self] sectionIndex, environment in
+        UICollectionViewCompositionalLayout { sectionIndex, _ in
             guard let section = Section(rawValue: sectionIndex) else { return nil }
             switch section {
             case .current:
-                return self?.createCurrentSection()
+                return Self.makeCurrentSection()
             case .hourly:
-                return self?.createHourlySection()
+                return Self.makeHourlySection()
             case .daily:
-                return self?.createDailySection()
+                return Self.makeDailySection()
             }
         }
     }
 
-    private func createCurrentSection() -> NSCollectionLayoutSection {
+    private static func makeCurrentSection() -> NSCollectionLayoutSection {
         let item = NSCollectionLayoutItem(layoutSize: .init(
             widthDimension: .fractionalWidth(1.0),
             heightDimension: .estimated(180)
@@ -173,7 +231,7 @@ final class WeatherViewController: UIViewController {
         return NSCollectionLayoutSection(group: group)
     }
 
-    private func createHourlySection() -> NSCollectionLayoutSection {
+    private static func makeHourlySection() -> NSCollectionLayoutSection {
         let item = NSCollectionLayoutItem(layoutSize: .init(
             widthDimension: .absolute(64),
             heightDimension: .estimated(100)
@@ -188,13 +246,13 @@ final class WeatherViewController: UIViewController {
         section.interGroupSpacing = 4
 
         let headerSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .estimated(32))
-        let header = NSCollectionLayoutBoundarySupplementaryItem(layoutSize: headerSize, elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)
-        section.boundarySupplementaryItems = [header]
-
+        section.boundarySupplementaryItems = [
+            NSCollectionLayoutBoundarySupplementaryItem(layoutSize: headerSize, elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)
+        ]
         return section
     }
 
-    private func createDailySection() -> NSCollectionLayoutSection {
+    private static func makeDailySection() -> NSCollectionLayoutSection {
         let item = NSCollectionLayoutItem(layoutSize: .init(
             widthDimension: .fractionalWidth(1.0),
             heightDimension: .absolute(48)
@@ -207,76 +265,9 @@ final class WeatherViewController: UIViewController {
         section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 16, trailing: 0)
 
         let headerSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .estimated(32))
-        let header = NSCollectionLayoutBoundarySupplementaryItem(layoutSize: headerSize, elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)
-        section.boundarySupplementaryItems = [header]
-
+        section.boundarySupplementaryItems = [
+            NSCollectionLayoutBoundarySupplementaryItem(layoutSize: headerSize, elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)
+        ]
         return section
-    }
-}
-
-// MARK: - UICollectionViewDataSource
-
-extension WeatherViewController: UICollectionViewDataSource {
-
-    func numberOfSections(in collectionView: UICollectionView) -> Int {
-        weatherData == nil ? 0 : Section.allCases.count
-    }
-
-    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        guard let data = weatherData, let s = Section(rawValue: section) else { return 0 }
-        switch s {
-        case .current: return 1
-        case .hourly: return data.hourlyForecast.count
-        case .daily: return data.dailyForecast.count
-        }
-    }
-
-    func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        guard let data = weatherData, let section = Section(rawValue: indexPath.section) else {
-            return UICollectionViewCell()
-        }
-
-        switch section {
-        case .current:
-            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: CurrentWeatherCell.reuseID, for: indexPath) as! CurrentWeatherCell
-            cell.configure(location: data.location, current: data.current, localizedCityName: data.localizedCityName)
-            return cell
-
-        case .hourly:
-            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: HourlyForecastCell.reuseID, for: indexPath) as! HourlyForecastCell
-            let hour = data.hourlyForecast[indexPath.item]
-            cell.configure(hour: hour, isNow: indexPath.item == 0)
-            return cell
-
-        case .daily:
-            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: DailyForecastCell.reuseID, for: indexPath) as! DailyForecastCell
-            let day = data.dailyForecast[indexPath.item]
-            cell.configure(forecastDay: day, isToday: indexPath.item == 0)
-            return cell
-        }
-    }
-
-    func collectionView(
-        _ collectionView: UICollectionView,
-        viewForSupplementaryElementOfKind kind: String,
-        at indexPath: IndexPath
-    ) -> UICollectionReusableView {
-        guard kind == UICollectionView.elementKindSectionHeader else {
-            return UICollectionReusableView()
-        }
-        let header = collectionView.dequeueReusableSupplementaryView(
-            ofKind: kind,
-            withReuseIdentifier: SectionHeaderView.reuseID,
-            for: indexPath
-        ) as! SectionHeaderView
-
-        if let section = Section(rawValue: indexPath.section) {
-            switch section {
-            case .current: break
-            case .hourly: header.configure(title: "Почасовой прогноз")
-            case .daily: header.configure(title: "Прогноз на 3 дня")
-            }
-        }
-        return header
     }
 }

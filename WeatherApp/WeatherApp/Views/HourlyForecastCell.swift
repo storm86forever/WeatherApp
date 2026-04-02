@@ -2,9 +2,7 @@ import UIKit
 
 final class HourlyForecastCell: UICollectionViewCell {
 
-    static let reuseID = "HourlyForecastCell"
-
-    private var currentIconURL: URL?
+    private var imageTask: Task<Void, Never>?
 
     private let hourLabel: UILabel = {
         let label = UILabel()
@@ -44,8 +42,9 @@ final class HourlyForecastCell: UICollectionViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
+        imageTask?.cancel()
+        imageTask = nil
         iconImageView.image = nil
-        currentIconURL = nil
     }
 
     private func setupUI() {
@@ -67,15 +66,12 @@ final class HourlyForecastCell: UICollectionViewCell {
     func configure(hour: HourWeather, isNow: Bool) {
         hourLabel.text = isNow ? "Сейчас" : hour.hourString
         tempLabel.text = "\(Int(hour.tempC))°"
-        loadIcon(from: hour.condition.iconURL)
-    }
 
-    private func loadIcon(from url: URL?) {
-        guard let url = url else { return }
-        currentIconURL = url
-        ImageLoader.shared.loadImage(from: url) { [weak self] loadedURL, image in
-            guard self?.currentIconURL == loadedURL else { return }
-            self?.iconImageView.image = image
+        guard let url = hour.condition.iconURL else { return }
+        imageTask = Task {
+            let image = await ImageLoader.shared.loadImage(from: url)
+            guard !Task.isCancelled else { return }
+            iconImageView.image = image
         }
     }
 }

@@ -12,10 +12,10 @@ struct WeatherData {
     let current: CurrentWeather
     let hourlyForecast: [HourWeather]
     let dailyForecast: [ForecastDay]
-    /// Localized city name from reverse geocoding (device locale).
     let localizedCityName: String?
 }
 
+@MainActor
 final class WeatherViewModel {
 
     var onStateChange: ((ViewState) -> Void)?
@@ -30,72 +30,51 @@ final class WeatherViewModel {
     func loadWeather() {
         state = .loading
 
-        locationService.requestLocation { [weak self] location in
-            let lat = location?.coordinate.latitude ?? LocationService.defaultLatitude
-            let lon = location?.coordinate.longitude ?? LocationService.defaultLongitude
+        Task {
+            do {
+                let location = await locationService.requestLocation()
+                let lat = location?.coordinate.latitude ?? LocationService.moscowLatitude
+                let lon = location?.coordinate.longitude ?? LocationService.moscowLongitude
 
-            // Run API call and reverse geocoding in parallel
-            var forecastResult: Result<ForecastResponse, WeatherError>?
-            var cityName: String?
-            let group = DispatchGroup()
+                // Run API call and reverse geocoding in parallel
+                async let forecast = weatherService.fetchForecast(lat: lat, lon: lon)
+                async let cityName = resolveCity(from: location)
 
-            group.enter()
-            self?.weatherService.fetchForecast(lat: lat, lon: lon) { result in
-                forecastResult = result
-                group.leave()
-            }
+                let response = try await forecast
+                let city = await cityName
+                let hourly = buildHourlyForecast(from: response.forecast.forecastday)
 
-            group.enter()
-            if let location = location {
-                self?.locationService.reverseGeocode(location) { name in
-                    cityName = name
-                    group.leave()
-                }
-            } else {
-                group.leave()
-            }
-
-            group.notify(queue: .main) {
-                guard let result = forecastResult else { return }
-                switch result {
-                case .success(let response):
-                    let hourly = self?.buildHourlyForecast(from: response.forecast.forecastday) ?? []
-                    let data = WeatherData(
-                        location: response.location,
-                        current: response.current,
-                        hourlyForecast: hourly,
-                        dailyForecast: response.forecast.forecastday,
-                        localizedCityName: cityName
-                    )
-                    self?.state = .loaded(data)
-
-                case .failure(let error):
-                    self?.state = .error(error.localizedDescription)
-                }
+                state = .loaded(WeatherData(
+                    location: response.location,
+                    current: response.current,
+                    hourlyForecast: hourly,
+                    dailyForecast: response.forecast.forecastday,
+                    localizedCityName: city
+                ))
+            } catch {
+                state = .error(error.localizedDescription)
             }
         }
     }
 
-    /// Builds hourly forecast: remaining hours today + all hours tomorrow.
+    private nonisolated func resolveCity(from location: CLLocation?) async -> String? {
+        guard let location else { return nil }
+        return await locationService.reverseGeocode(location)
+    }
+
     private func buildHourlyForecast(from days: [ForecastDay]) -> [HourWeather] {
         guard !days.isEmpty else { return [] }
 
-        var result: [HourWeather] = []
-        let calendar = Calendar.current
-        let currentHour = calendar.component(.hour, from: Date())
+        let currentHour = Calendar.current.component(.hour, from: Date())
 
-        // Remaining hours today (from current hour onward)
-        let today = days[0]
-        let todayHours = today.hour.filter { hourWeather in
+        var result = days[0].hour.filter { hourWeather in
             let components = hourWeather.time.split(separator: " ")
             guard components.count == 2 else { return false }
             let hourPart = components[1].split(separator: ":")
             guard let hour = Int(hourPart[0]) else { return false }
             return hour >= currentHour
         }
-        result.append(contentsOf: todayHours)
 
-        // All hours tomorrow
         if days.count > 1 {
             result.append(contentsOf: days[1].hour)
         }

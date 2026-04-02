@@ -1,13 +1,12 @@
 import CoreLocation
 
-final class LocationService: NSObject {
+final class LocationService: NSObject, CLLocationManagerDelegate {
 
-    /// Moscow coordinates as fallback.
-    static let defaultLatitude: Double = 55.7558
-    static let defaultLongitude: Double = 37.6173
+    static let moscowLatitude: Double = 55.7558
+    static let moscowLongitude: Double = 37.6173
 
     private let manager = CLLocationManager()
-    private var completion: ((CLLocation?) -> Void)?
+    private var continuation: CheckedContinuation<CLLocation?, Never>?
 
     override init() {
         super.init()
@@ -15,39 +14,38 @@ final class LocationService: NSObject {
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
 
-    /// Requests location. Returns CLLocation (or nil for fallback to Moscow).
-    func requestLocation(completion: @escaping (CLLocation?) -> Void) {
-        self.completion = completion
+    /// Returns the user's location, or nil if unavailable (use Moscow as fallback).
+    func requestLocation() async -> CLLocation? {
+        await withCheckedContinuation { continuation in
+            self.continuation = continuation
 
-        switch manager.authorizationStatus {
-        case .notDetermined:
-            manager.requestWhenInUseAuthorization()
-        case .authorizedWhenInUse, .authorizedAlways:
-            manager.requestLocation()
-        default:
-            completion(nil)
-            self.completion = nil
+            switch manager.authorizationStatus {
+            case .notDetermined:
+                manager.requestWhenInUseAuthorization()
+            case .authorizedWhenInUse, .authorizedAlways:
+                manager.requestLocation()
+            default:
+                self.continuation = nil
+                continuation.resume(returning: nil)
+            }
         }
     }
 
     /// Reverse geocodes a location to get the localized city name.
-    func reverseGeocode(_ location: CLLocation, completion: @escaping (String?) -> Void) {
-        CLGeocoder().reverseGeocodeLocation(location) { placemarks, _ in
-            completion(placemarks?.first?.locality)
-        }
+    func reverseGeocode(_ location: CLLocation) async -> String? {
+        try? await CLGeocoder().reverseGeocodeLocation(location).first?.locality
     }
-}
 
-extension LocationService: CLLocationManagerDelegate {
+    // MARK: - CLLocationManagerDelegate
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        completion?(locations.first)
-        completion = nil
+        continuation?.resume(returning: locations.first)
+        continuation = nil
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        completion?(nil)
-        completion = nil
+        continuation?.resume(returning: nil)
+        continuation = nil
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -55,8 +53,8 @@ extension LocationService: CLLocationManagerDelegate {
         case .authorizedWhenInUse, .authorizedAlways:
             manager.requestLocation()
         case .denied, .restricted:
-            completion?(nil)
-            completion = nil
+            continuation?.resume(returning: nil)
+            continuation = nil
         default:
             break
         }

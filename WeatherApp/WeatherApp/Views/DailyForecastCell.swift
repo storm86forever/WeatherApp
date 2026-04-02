@@ -2,9 +2,7 @@ import UIKit
 
 final class DailyForecastCell: UICollectionViewCell {
 
-    static let reuseID = "DailyForecastCell"
-
-    private var currentIconURL: URL?
+    private var imageTask: Task<Void, Never>?
 
     private let dayLabel: UILabel = {
         let label = UILabel()
@@ -58,8 +56,9 @@ final class DailyForecastCell: UICollectionViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
+        imageTask?.cancel()
+        imageTask = nil
         iconImageView.image = nil
-        currentIconURL = nil
     }
 
     private func setupUI() {
@@ -114,15 +113,12 @@ final class DailyForecastCell: UICollectionViewCell {
 
         minTempLabel.text = "\(Int(forecastDay.day.mintempC))°"
         maxTempLabel.text = "\(Int(forecastDay.day.maxtempC))°"
-        loadIcon(from: forecastDay.day.condition.iconURL)
-    }
 
-    private func loadIcon(from url: URL?) {
-        guard let url = url else { return }
-        currentIconURL = url
-        ImageLoader.shared.loadImage(from: url) { [weak self] loadedURL, image in
-            guard self?.currentIconURL == loadedURL else { return }
-            self?.iconImageView.image = image
+        guard let url = forecastDay.day.condition.iconURL else { return }
+        imageTask = Task {
+            let image = await ImageLoader.shared.loadImage(from: url)
+            guard !Task.isCancelled else { return }
+            iconImageView.image = image
         }
     }
 }
