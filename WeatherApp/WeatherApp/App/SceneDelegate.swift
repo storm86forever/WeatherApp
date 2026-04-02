@@ -14,10 +14,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let weatherService = WeatherService()
         let locationService = LocationService()
         let networkMonitor = NetworkMonitor()
+        let analyticsService = ConsoleAnalyticsService()
         let viewModel = WeatherViewModel(
             weatherService: weatherService,
             locationService: locationService,
-            networkMonitor: networkMonitor
+            networkMonitor: networkMonitor,
+            analyticsService: analyticsService
         )
         let weatherVC = WeatherViewController(viewModel: viewModel)
 

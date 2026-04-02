@@ -59,7 +59,7 @@ final class WeatherViewController: UIViewController {
         config.baseForegroundColor = .white
         config.cornerStyle = .medium
         let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
-            self?.viewModel.loadWeather()
+            self?.viewModel.retryLoadWeather()
         })
         button.isHidden = true
         return button

@@ -27,13 +27,16 @@ final class WeatherViewModel {
     private let locationService: LocationServiceProtocol
     private let weatherService: WeatherServiceProtocol
     private let networkMonitor: NetworkMonitorProtocol
+    private let analyticsService: AnalyticsServiceProtocol
 
     init(weatherService: WeatherServiceProtocol = WeatherService(),
          locationService: LocationServiceProtocol = LocationService(),
-         networkMonitor: NetworkMonitorProtocol = NetworkMonitor()) {
+         networkMonitor: NetworkMonitorProtocol = NetworkMonitor(),
+         analyticsService: AnalyticsServiceProtocol = ConsoleAnalyticsService()) {
         self.weatherService = weatherService
         self.locationService = locationService
         self.networkMonitor = networkMonitor
+        self.analyticsService = analyticsService
     }
 
     func loadWeather() {
@@ -41,12 +44,19 @@ final class WeatherViewModel {
 
         Task {
             guard networkMonitor.isConnected else {
-                state = .error(WeatherError.noConnection.localizedDescription)
+                let errorMessage = WeatherError.noConnection.localizedDescription
+                analyticsService.track(event: .weatherFailed(error: errorMessage))
+                state = .error(errorMessage)
                 return
             }
 
             do {
                 let location = await locationService.requestLocation()
+                if location != nil {
+                    analyticsService.track(event: .locationPermissionGranted)
+                } else {
+                    analyticsService.track(event: .locationPermissionDenied)
+                }
                 let lat = location?.coordinate.latitude ?? LocationService.moscowLatitude
                 let lon = location?.coordinate.longitude ?? LocationService.moscowLongitude
 
@@ -58,6 +68,7 @@ final class WeatherViewModel {
                 let city = await cityName
                 let hourly = buildHourlyForecast(from: response.forecast.forecastday)
 
+                analyticsService.track(event: .weatherLoaded(city: response.location.name))
                 state = .loaded(WeatherData(
                     location: response.location,
                     current: response.current,
@@ -66,9 +77,15 @@ final class WeatherViewModel {
                     localizedCityName: city
                 ))
             } catch {
+                analyticsService.track(event: .weatherFailed(error: error.localizedDescription))
                 state = .error(error.localizedDescription)
             }
         }
+    }
+
+    func retryLoadWeather() {
+        analyticsService.track(event: .retryTapped)
+        loadWeather()
     }
 
     private nonisolated func resolveCity(from location: CLLocation?) async -> String? {
