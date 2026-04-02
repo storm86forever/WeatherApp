@@ -24,8 +24,14 @@ final class WeatherViewModel {
         didSet { onStateChange?(state) }
     }
 
-    private let locationService = LocationService()
-    private let weatherService = WeatherService()
+    private let locationService: LocationServiceProtocol
+    private let weatherService: WeatherServiceProtocol
+
+    init(weatherService: WeatherServiceProtocol = WeatherService(),
+         locationService: LocationServiceProtocol = LocationService()) {
+        self.weatherService = weatherService
+        self.locationService = locationService
+    }
 
     func loadWeather() {
         state = .loading

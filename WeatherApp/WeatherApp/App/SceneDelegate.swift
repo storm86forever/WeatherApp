@@ -10,8 +10,16 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         options connectionOptions: UIScene.ConnectionOptions
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
+
+        let weatherService = WeatherService()
+        let locationService = LocationService()
+        let viewModel = WeatherViewModel(
+            weatherService: weatherService,
+            locationService: locationService
+        )
+        let weatherVC = WeatherViewController(viewModel: viewModel)
+
         let window = UIWindow(windowScene: windowScene)
-        let weatherVC = WeatherViewController()
         window.rootViewController = weatherVC
         window.makeKeyAndVisible()
         self.window = window
