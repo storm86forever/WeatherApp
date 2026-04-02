@@ -32,6 +32,7 @@ final class WeatherViewController: UIViewController {
 
     private let gradientView = GradientView()
     private var collectionView: UICollectionView!
+    private let refreshControl = UIRefreshControl()
     private var diffableDataSource: UICollectionViewDiffableDataSource<Section, Item>!
 
     private let loadingIndicator: UIActivityIndicatorView = {
@@ -83,6 +84,11 @@ final class WeatherViewController: UIViewController {
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: createLayout())
         collectionView.backgroundColor = .clear
         collectionView.showsVerticalScrollIndicator = false
+        refreshControl.tintColor = .white
+        refreshControl.addAction(UIAction { [weak self] _ in
+            self?.viewModel.loadWeather()
+        }, for: .valueChanged)
+        collectionView.refreshControl = refreshControl
     }
 
     private func configureDataSource() {
@@ -143,6 +149,11 @@ final class WeatherViewController: UIViewController {
             view.addSubview($0)
         }
 
+        collectionView.accessibilityIdentifier = "weatherCollectionView"
+        loadingIndicator.accessibilityIdentifier = "loadingIndicator"
+        errorLabel.accessibilityIdentifier = "errorLabel"
+        retryButton.accessibilityIdentifier = "retryButton"
+
         NSLayoutConstraint.activate([
             gradientView.topAnchor.constraint(equalTo: view.topAnchor),
             gradientView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -187,6 +198,7 @@ final class WeatherViewController: UIViewController {
 
         case .loaded(let data):
             loadingIndicator.stopAnimating()
+            refreshControl.endRefreshing()
             collectionView.isHidden = false
             errorLabel.isHidden = true
             retryButton.isHidden = true
@@ -195,6 +207,7 @@ final class WeatherViewController: UIViewController {
 
         case .error(let message):
             loadingIndicator.stopAnimating()
+            refreshControl.endRefreshing()
             collectionView.isHidden = true
             errorLabel.isHidden = false
             errorLabel.text = message
