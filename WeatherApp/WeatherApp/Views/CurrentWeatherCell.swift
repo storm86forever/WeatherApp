@@ -63,8 +63,8 @@ final class CurrentWeatherCell: UICollectionViewCell {
         ])
     }
 
-    func configure(location: WeatherLocation, current: CurrentWeather) {
-        cityLabel.text = location.name
+    func configure(location: WeatherLocation, current: CurrentWeather, localizedCityName: String?) {
+        cityLabel.text = localizedCityName ?? location.name
         temperatureLabel.text = "\(Int(current.tempC))°"
         conditionLabel.text = current.condition.text
         detailsLabel.text = "Ощущается как \(Int(current.feelslikeC))°  |  Влажность \(current.humidity)%  |  Ветер \(Int(current.windKph)) км/ч"

@@ -16,6 +16,7 @@
 		8152D8BE1363369B17E94392 /* HourlyForecastCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D48E726D55AAF58239B5CF10 /* HourlyForecastCell.swift */; };
 		AAAD80165070F4044224E864 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D80E3DC40C0C76A333E31175 /* SceneDelegate.swift */; };
 		B3CB625F3935C70DA56654DB /* LocationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A61490BFA357173DA4ED514 /* LocationService.swift */; };
+		C7FAF9AF432D2959862D0DBA /* ImageLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F2151580FD2650F20D45397 /* ImageLoader.swift */; };
 		DF900D5924E0BAE282F9049E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6C01A3C6AE6A546A616526C4 /* Assets.xcassets */; };
 		EAA7E38758A95E0B788A2E7E /* WeatherViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97643DD4125C2989FD25A761 /* WeatherViewController.swift */; };
 		FC9F189A53BDE98C0DB77D67 /* CurrentWeatherCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 312AF22FB1B5F4CB46EE706D /* CurrentWeatherCell.swift */; };
@@ -30,6 +31,7 @@
 		5A61490BFA357173DA4ED514 /* LocationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationService.swift; sourceTree = "<group>"; };
 		6C01A3C6AE6A546A616526C4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		8C97241369980469FFEDCF02 /* WeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherService.swift; sourceTree = "<group>"; };
+		8F2151580FD2650F20D45397 /* ImageLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageLoader.swift; sourceTree = "<group>"; };
 		97643DD4125C2989FD25A761 /* WeatherViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherViewController.swift; sourceTree = "<group>"; };
 		AA019ADC23D087310DDBCC28 /* GradientView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradientView.swift; sourceTree = "<group>"; };
 		B713914219EB7587BFCC8BA6 /* DailyForecastCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyForecastCell.swift; sourceTree = "<group>"; };
@@ -120,6 +122,7 @@
 		B558F56F2782ED0927825E04 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				8F2151580FD2650F20D45397 /* ImageLoader.swift */,
 				5A61490BFA357173DA4ED514 /* LocationService.swift */,
 				8C97241369980469FFEDCF02 /* WeatherService.swift */,
 			);
@@ -196,6 +199,7 @@
 				5C783C54F239D243E2F6A111 /* DailyForecastCell.swift in Sources */,
 				FCE9666D568A187BE9FC925E /* GradientView.swift in Sources */,
 				8152D8BE1363369B17E94392 /* HourlyForecastCell.swift in Sources */,
+				C7FAF9AF432D2959862D0DBA /* ImageLoader.swift in Sources */,
 				B3CB625F3935C70DA56654DB /* LocationService.swift in Sources */,
 				AAAD80165070F4044224E864 /* SceneDelegate.swift in Sources */,
 				2E06554BD3D79B25E9D911D3 /* SectionHeaderView.swift in Sources */,

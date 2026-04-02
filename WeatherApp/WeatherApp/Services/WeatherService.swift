@@ -34,7 +34,7 @@ final class WeatherService {
 
     /// Fetches 3-day forecast for given coordinates.
     func fetchForecast(lat: Double, lon: Double, completion: @escaping (Result<ForecastResponse, WeatherError>) -> Void) {
-        let urlString = "\(baseURL)/forecast.json?key=\(apiKey)&q=\(lat),\(lon)&days=3"
+        let urlString = "\(baseURL)/forecast.json?key=\(apiKey)&q=\(lat),\(lon)&days=3&lang=ru"
         fetch(urlString: urlString, completion: completion)
     }
 

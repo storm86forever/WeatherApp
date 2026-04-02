@@ -239,7 +239,7 @@ extension WeatherViewController: UICollectionViewDataSource {
         switch section {
         case .current:
             let cell = collectionView.dequeueReusableCell(withReuseIdentifier: CurrentWeatherCell.reuseID, for: indexPath) as! CurrentWeatherCell
-            cell.configure(location: data.location, current: data.current)
+            cell.configure(location: data.location, current: data.current, localizedCityName: data.localizedCityName)
             return cell
 
         case .hourly:

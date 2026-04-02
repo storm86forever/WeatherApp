@@ -11,6 +11,8 @@ struct WeatherData {
     let current: CurrentWeather
     let hourlyForecast: [HourWeather]
     let dailyForecast: [ForecastDay]
+    /// Localized city name from reverse geocoding (device locale).
+    let localizedCityName: String?
 }
 
 final class WeatherViewModel {
@@ -27,12 +29,12 @@ final class WeatherViewModel {
     func loadWeather() {
         state = .loading
 
-        locationService.requestLocation { [weak self] lat, lon in
-            self?.fetchWeatherData(lat: lat, lon: lon)
+        locationService.requestLocation { [weak self] lat, lon, cityName in
+            self?.fetchWeatherData(lat: lat, lon: lon, localizedCityName: cityName)
         }
     }
 
-    private func fetchWeatherData(lat: Double, lon: Double) {
+    private func fetchWeatherData(lat: Double, lon: Double, localizedCityName: String?) {
         weatherService.fetchForecast(lat: lat, lon: lon) { [weak self] result in
             switch result {
             case .success(let response):
@@ -41,7 +43,8 @@ final class WeatherViewModel {
                     location: response.location,
                     current: response.current,
                     hourlyForecast: hourly,
-                    dailyForecast: response.forecast.forecastday
+                    dailyForecast: response.forecast.forecastday,
+                    localizedCityName: localizedCityName
                 )
                 self?.state = .loaded(data)
 
