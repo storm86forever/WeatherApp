@@ -26,6 +26,7 @@ final class LocationService: NSObject {
             manager.requestLocation()
         default:
             completion(Self.defaultLatitude, Self.defaultLongitude)
+            self.completion = nil
         }
     }
 }

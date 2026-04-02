@@ -23,19 +23,13 @@ enum WeatherError: Error, LocalizedError {
 final class WeatherService {
 
     private let apiKey = "fa8b3df74d4042b9aa7135114252304"
-    private let baseURL = "http://api.weatherapi.com/v1"
+    private let baseURL = "https://api.weatherapi.com/v1"
     private let session: URLSession
     private let decoder: JSONDecoder
 
     init(session: URLSession = .shared) {
         self.session = session
         self.decoder = JSONDecoder()
-    }
-
-    /// Fetches current weather for given coordinates.
-    func fetchCurrentWeather(lat: Double, lon: Double, completion: @escaping (Result<CurrentWeatherResponse, WeatherError>) -> Void) {
-        let urlString = "\(baseURL)/current.json?key=\(apiKey)&q=\(lat),\(lon)"
-        fetch(urlString: urlString, completion: completion)
     }
 
     /// Fetches 3-day forecast for given coordinates.
