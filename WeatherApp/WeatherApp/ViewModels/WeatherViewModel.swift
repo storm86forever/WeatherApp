@@ -26,17 +26,25 @@ final class WeatherViewModel {
 
     private let locationService: LocationServiceProtocol
     private let weatherService: WeatherServiceProtocol
+    private let networkMonitor: NetworkMonitorProtocol
 
     init(weatherService: WeatherServiceProtocol = WeatherService(),
-         locationService: LocationServiceProtocol = LocationService()) {
+         locationService: LocationServiceProtocol = LocationService(),
+         networkMonitor: NetworkMonitorProtocol = NetworkMonitor()) {
         self.weatherService = weatherService
         self.locationService = locationService
+        self.networkMonitor = networkMonitor
     }
 
     func loadWeather() {
         state = .loading
 
         Task {
+            guard networkMonitor.isConnected else {
+                state = .error(WeatherError.noConnection.localizedDescription)
+                return
+            }
+
             do {
                 let location = await locationService.requestLocation()
                 let lat = location?.coordinate.latitude ?? LocationService.moscowLatitude
