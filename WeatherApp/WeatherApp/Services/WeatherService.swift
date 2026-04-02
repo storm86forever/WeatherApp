@@ -17,7 +17,7 @@ enum WeatherError: Error, LocalizedError {
     }
 }
 
-final class WeatherService {
+final class WeatherService: WeatherServiceProtocol {
 
     private let apiKey = "fa8b3df74d4042b9aa7135114252304"
     private let baseURL = "https://api.weatherapi.com/v1"

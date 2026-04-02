@@ -1,6 +1,6 @@
 import CoreLocation
 
-final class LocationService: NSObject, CLLocationManagerDelegate {
+final class LocationService: NSObject, CLLocationManagerDelegate, LocationServiceProtocol {
 
     static let moscowLatitude: Double = 55.7558
     static let moscowLongitude: Double = 37.6173

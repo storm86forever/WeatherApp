@@ -1,6 +1,6 @@
 import UIKit
 
-actor ImageLoader {
+actor ImageLoader: ImageLoaderProtocol {
 
     static let shared = ImageLoader()
 
