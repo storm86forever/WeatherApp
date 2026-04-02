@@ -22,8 +22,8 @@ final class WeatherViewController: UIViewController {
     // MARK: - UI
 
     private let gradientView = GradientView()
-    private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: createLayout())
-    private lazy var dataSource = makeDataSource()
+    private var collectionView: UICollectionView!
+    private var diffableDataSource: UICollectionViewDiffableDataSource<Section, Item>!
 
     private let loadingIndicator: UIActivityIndicatorView = {
         let indicator = UIActivityIndicatorView(style: .large)
@@ -55,35 +55,12 @@ final class WeatherViewController: UIViewController {
         return button
     }()
 
-    // MARK: - Cell Registrations
-
-    private lazy var currentCellRegistration = UICollectionView.CellRegistration<CurrentWeatherCell, WeatherData> { cell, _, data in
-        cell.configure(location: data.location, current: data.current, localizedCityName: data.localizedCityName)
-    }
-
-    private lazy var hourlyCellRegistration = UICollectionView.CellRegistration<HourlyForecastCell, (hour: HourWeather, isNow: Bool)> { cell, _, item in
-        cell.configure(hour: item.hour, isNow: item.isNow)
-    }
-
-    private lazy var dailyCellRegistration = UICollectionView.CellRegistration<DailyForecastCell, (day: ForecastDay, isToday: Bool)> { cell, _, item in
-        cell.configure(forecastDay: item.day, isToday: item.isToday)
-    }
-
-    private lazy var headerRegistration = UICollectionView.SupplementaryRegistration<SectionHeaderView>(
-        elementKind: UICollectionView.elementKindSectionHeader
-    ) { [weak self] header, _, indexPath in
-        guard let section = Section(rawValue: indexPath.section) else { return }
-        switch section {
-        case .current: break
-        case .hourly: header.configure(title: "Почасовой прогноз")
-        case .daily: header.configure(title: "Прогноз на 3 дня")
-        }
-    }
-
     // MARK: - Lifecycle
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        configureCollectionView()
+        configureDataSource()
         setupUI()
         bindViewModel()
         viewModel.loadWeather()
@@ -91,12 +68,67 @@ final class WeatherViewController: UIViewController {
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 
-    // MARK: - Setup
+    // MARK: - Collection View Setup
 
-    private func setupUI() {
+    private func configureCollectionView() {
+        collectionView = UICollectionView(frame: .zero, collectionViewLayout: createLayout())
         collectionView.backgroundColor = .clear
         collectionView.showsVerticalScrollIndicator = false
+    }
 
+    private func configureDataSource() {
+        // Create registrations upfront, before the data source cell provider references them
+        let currentReg = UICollectionView.CellRegistration<CurrentWeatherCell, WeatherData> { cell, _, data in
+            cell.configure(location: data.location, current: data.current, localizedCityName: data.localizedCityName)
+        }
+
+        let hourlyReg = UICollectionView.CellRegistration<HourlyForecastCell, (hour: HourWeather, isNow: Bool)> { cell, _, item in
+            cell.configure(hour: item.hour, isNow: item.isNow)
+        }
+
+        let dailyReg = UICollectionView.CellRegistration<DailyForecastCell, (day: ForecastDay, isToday: Bool)> { cell, _, item in
+            cell.configure(forecastDay: item.day, isToday: item.isToday)
+        }
+
+        let headerReg = UICollectionView.SupplementaryRegistration<SectionHeaderView>(
+            elementKind: UICollectionView.elementKindSectionHeader
+        ) { header, _, indexPath in
+            guard let section = Section(rawValue: indexPath.section) else { return }
+            switch section {
+            case .current: break
+            case .hourly: header.configure(title: "Почасовой прогноз")
+            case .daily: header.configure(title: "Прогноз на 3 дня")
+            }
+        }
+
+        diffableDataSource = UICollectionViewDiffableDataSource<Section, Item>(collectionView: collectionView) {
+            [weak self] collectionView, indexPath, item -> UICollectionViewCell? in
+            guard let self, let data = self.weatherData else { return nil }
+
+            switch item {
+            case .current:
+                return collectionView.dequeueConfiguredReusableCell(using: currentReg, for: indexPath, item: data)
+
+            case .hourly(let time):
+                guard let hour = data.hourlyForecast.first(where: { $0.time == time }) else { return nil }
+                let isNow = data.hourlyForecast.first?.time == time
+                return collectionView.dequeueConfiguredReusableCell(using: hourlyReg, for: indexPath, item: (hour, isNow))
+
+            case .daily(let date):
+                guard let day = data.dailyForecast.first(where: { $0.date == date }) else { return nil }
+                let isToday = data.dailyForecast.first?.date == date
+                return collectionView.dequeueConfiguredReusableCell(using: dailyReg, for: indexPath, item: (day, isToday))
+            }
+        }
+
+        diffableDataSource.supplementaryViewProvider = { collectionView, kind, indexPath in
+            collectionView.dequeueConfiguredReusableSupplementary(using: headerReg, for: indexPath)
+        }
+    }
+
+    // MARK: - UI Setup
+
+    private func setupUI() {
         [gradientView, collectionView, loadingIndicator, errorLabel, retryButton].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview($0)
@@ -161,36 +193,7 @@ final class WeatherViewController: UIViewController {
         }
     }
 
-    // MARK: - DiffableDataSource
-
-    private func makeDataSource() -> UICollectionViewDiffableDataSource<Section, Item> {
-        let dataSource = UICollectionViewDiffableDataSource<Section, Item>(collectionView: collectionView) {
-            [weak self] collectionView, indexPath, item -> UICollectionViewCell? in
-            guard let self, let data = self.weatherData else { return nil }
-
-            switch item {
-            case .current:
-                return collectionView.dequeueConfiguredReusableCell(using: self.currentCellRegistration, for: indexPath, item: data)
-
-            case .hourly(let time):
-                guard let hour = data.hourlyForecast.first(where: { $0.time == time }) else { return nil }
-                let isNow = data.hourlyForecast.first?.time == time
-                return collectionView.dequeueConfiguredReusableCell(using: self.hourlyCellRegistration, for: indexPath, item: (hour, isNow))
-
-            case .daily(let date):
-                guard let day = data.dailyForecast.first(where: { $0.date == date }) else { return nil }
-                let isToday = data.dailyForecast.first?.date == date
-                return collectionView.dequeueConfiguredReusableCell(using: self.dailyCellRegistration, for: indexPath, item: (day, isToday))
-            }
-        }
-
-        dataSource.supplementaryViewProvider = { [weak self] collectionView, kind, indexPath in
-            guard let self else { return nil }
-            return collectionView.dequeueConfiguredReusableSupplementary(using: self.headerRegistration, for: indexPath)
-        }
-
-        return dataSource
-    }
+    // MARK: - Snapshot
 
     private func applySnapshot(data: WeatherData) {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
@@ -200,7 +203,7 @@ final class WeatherViewController: UIViewController {
         snapshot.appendItems(data.hourlyForecast.map { .hourly(time: $0.time) }, toSection: .hourly)
         snapshot.appendItems(data.dailyForecast.map { .daily(date: $0.date) }, toSection: .daily)
 
-        dataSource.apply(snapshot, animatingDifferences: false)
+        diffableDataSource.apply(snapshot, animatingDifferences: false)
     }
 
     // MARK: - Layout
@@ -209,12 +212,9 @@ final class WeatherViewController: UIViewController {
         UICollectionViewCompositionalLayout { sectionIndex, _ in
             guard let section = Section(rawValue: sectionIndex) else { return nil }
             switch section {
-            case .current:
-                return Self.makeCurrentSection()
-            case .hourly:
-                return Self.makeHourlySection()
-            case .daily:
-                return Self.makeDailySection()
+            case .current:  return Self.makeCurrentSection()
+            case .hourly:   return Self.makeHourlySection()
+            case .daily:    return Self.makeDailySection()
             }
         }
     }
