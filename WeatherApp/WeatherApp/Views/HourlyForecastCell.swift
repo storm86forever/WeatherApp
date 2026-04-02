@@ -2,8 +2,6 @@ import UIKit
 
 final class HourlyForecastCell: UICollectionViewCell {
 
-    private var imageTask: Task<Void, Never>?
-
     private let hourLabel: UILabel = {
         let label = UILabel()
         label.font = .systemFont(ofSize: 14, weight: .medium)
@@ -12,16 +10,7 @@ final class HourlyForecastCell: UICollectionViewCell {
         return label
     }()
 
-    private let iconImageView: UIImageView = {
-        let iv = UIImageView()
-        iv.contentMode = .scaleAspectFit
-        iv.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            iv.widthAnchor.constraint(equalToConstant: 32),
-            iv.heightAnchor.constraint(equalToConstant: 32)
-        ])
-        return iv
-    }()
+    private let iconView = WeatherIconView(size: 32)
 
     private let tempLabel: UILabel = {
         let label = UILabel()
@@ -42,13 +31,11 @@ final class HourlyForecastCell: UICollectionViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
-        imageTask?.cancel()
-        imageTask = nil
-        iconImageView.image = nil
+        iconView.cancelLoad()
     }
 
     private func setupUI() {
-        let stack = UIStackView(arrangedSubviews: [hourLabel, iconImageView, tempLabel])
+        let stack = UIStackView(arrangedSubviews: [hourLabel, iconView, tempLabel])
         stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = 6
@@ -63,15 +50,9 @@ final class HourlyForecastCell: UICollectionViewCell {
         ])
     }
 
-    func configure(hour: HourWeather, isNow: Bool) {
+    func configure(hour: HourWeather, isNow: Bool, imageLoader: ImageLoaderProtocol = ImageLoader.shared) {
         hourLabel.text = isNow ? "Сейчас" : hour.hourString
         tempLabel.text = "\(Int(hour.tempC))°"
-
-        guard let url = hour.condition.iconURL else { return }
-        imageTask = Task {
-            let image = await ImageLoader.shared.loadImage(from: url)
-            guard !Task.isCancelled else { return }
-            iconImageView.image = image
-        }
+        iconView.configure(url: hour.condition.iconURL, imageLoader: imageLoader)
     }
 }

@@ -2,7 +2,19 @@ import UIKit
 
 final class DailyForecastCell: UICollectionViewCell {
 
-    private var imageTask: Task<Void, Never>?
+    private static let inputFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ru_RU")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    private static let outputFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ru_RU")
+        formatter.dateFormat = "EEEE"
+        return formatter
+    }()
 
     private let dayLabel: UILabel = {
         let label = UILabel()
@@ -11,16 +23,7 @@ final class DailyForecastCell: UICollectionViewCell {
         return label
     }()
 
-    private let iconImageView: UIImageView = {
-        let iv = UIImageView()
-        iv.contentMode = .scaleAspectFit
-        iv.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            iv.widthAnchor.constraint(equalToConstant: 28),
-            iv.heightAnchor.constraint(equalToConstant: 28)
-        ])
-        return iv
-    }()
+    private let iconView = WeatherIconView(size: 28)
 
     private let minTempLabel: UILabel = {
         let label = UILabel()
@@ -56,19 +59,16 @@ final class DailyForecastCell: UICollectionViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
-        imageTask?.cancel()
-        imageTask = nil
-        iconImageView.image = nil
+        iconView.cancelLoad()
     }
 
     private func setupUI() {
         dayLabel.translatesAutoresizingMaskIntoConstraints = false
-        iconImageView.translatesAutoresizingMaskIntoConstraints = false
         minTempLabel.translatesAutoresizingMaskIntoConstraints = false
         maxTempLabel.translatesAutoresizingMaskIntoConstraints = false
 
         contentView.addSubview(dayLabel)
-        contentView.addSubview(iconImageView)
+        contentView.addSubview(iconView)
         contentView.addSubview(minTempLabel)
         contentView.addSubview(maxTempLabel)
         contentView.addSubview(separatorView)
@@ -78,8 +78,8 @@ final class DailyForecastCell: UICollectionViewCell {
             dayLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
             dayLabel.widthAnchor.constraint(equalToConstant: 120),
 
-            iconImageView.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
-            iconImageView.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            iconView.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
+            iconView.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
 
             maxTempLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
             maxTempLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
@@ -96,29 +96,17 @@ final class DailyForecastCell: UICollectionViewCell {
         ])
     }
 
-    func configure(forecastDay: ForecastDay, isToday: Bool) {
+    func configure(forecastDay: ForecastDay, isToday: Bool, imageLoader: ImageLoaderProtocol = ImageLoader.shared) {
         if isToday {
             dayLabel.text = "Сегодня"
+        } else if let date = Self.inputFormatter.date(from: forecastDay.date) {
+            dayLabel.text = Self.outputFormatter.string(from: date).capitalized
         } else {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "ru_RU")
-            formatter.dateFormat = "yyyy-MM-dd"
-            if let date = formatter.date(from: forecastDay.date) {
-                formatter.dateFormat = "EEEE"
-                dayLabel.text = formatter.string(from: date).capitalized
-            } else {
-                dayLabel.text = forecastDay.date
-            }
+            dayLabel.text = forecastDay.date
         }
 
         minTempLabel.text = "\(Int(forecastDay.day.mintempC))°"
         maxTempLabel.text = "\(Int(forecastDay.day.maxtempC))°"
-
-        guard let url = forecastDay.day.condition.iconURL else { return }
-        imageTask = Task {
-            let image = await ImageLoader.shared.loadImage(from: url)
-            guard !Task.isCancelled else { return }
-            iconImageView.image = image
-        }
+        iconView.configure(url: forecastDay.day.condition.iconURL, imageLoader: imageLoader)
     }
 }
