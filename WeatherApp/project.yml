@@ -12,6 +12,9 @@ targets:
   WeatherApp:
     type: application
     platform: iOS
+    configFiles:
+      Debug: WeatherApp/Configuration/Secrets.xcconfig
+      Release: WeatherApp/Configuration/Secrets.xcconfig
     sources:
       - WeatherApp
     settings:

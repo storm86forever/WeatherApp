@@ -19,7 +19,13 @@ enum WeatherError: Error, LocalizedError {
 
 final class WeatherService: WeatherServiceProtocol {
 
-    private let apiKey = "fa8b3df74d4042b9aa7135114252304"
+    private let apiKey: String = {
+        guard let key = Bundle.main.infoDictionary?["WeatherAPIKey"] as? String,
+              !key.isEmpty, key != "YOUR_API_KEY_HERE" else {
+            fatalError("WeatherAPIKey not configured. Copy Secrets.xcconfig.example to Secrets.xcconfig and set your API key.")
+        }
+        return key
+    }()
     private let baseURL = "https://api.weatherapi.com/v1"
     private let session: URLSession
     private let decoder = JSONDecoder()

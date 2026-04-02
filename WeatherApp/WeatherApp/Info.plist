@@ -46,5 +46,7 @@
     </array>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>Для отображения погоды в вашем текущем местоположении</string>
+    <key>WeatherAPIKey</key>
+    <string>$(WEATHER_API_KEY)</string>
 </dict>
 </plist>
