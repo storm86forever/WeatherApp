@@ -2,8 +2,6 @@ import UIKit
 
 final class SectionHeaderView: UICollectionReusableView {
 
-    static let reuseID = "SectionHeaderView"
-
     private let titleLabel: UILabel = {
         let label = UILabel()
         label.font = .systemFont(ofSize: 13, weight: .semibold)

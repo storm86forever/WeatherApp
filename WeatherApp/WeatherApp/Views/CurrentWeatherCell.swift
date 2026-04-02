@@ -2,8 +2,6 @@ import UIKit
 
 final class CurrentWeatherCell: UICollectionViewCell {
 
-    static let reuseID = "CurrentWeatherCell"
-
     private let cityLabel: UILabel = {
         let label = UILabel()
         label.font = .systemFont(ofSize: 32, weight: .medium)
