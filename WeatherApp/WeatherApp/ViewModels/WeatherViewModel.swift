@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 
 enum ViewState {
     case loading
@@ -29,27 +30,48 @@ final class WeatherViewModel {
     func loadWeather() {
         state = .loading
 
-        locationService.requestLocation { [weak self] lat, lon, cityName in
-            self?.fetchWeatherData(lat: lat, lon: lon, localizedCityName: cityName)
-        }
-    }
+        locationService.requestLocation { [weak self] location in
+            let lat = location?.coordinate.latitude ?? LocationService.defaultLatitude
+            let lon = location?.coordinate.longitude ?? LocationService.defaultLongitude
 
-    private func fetchWeatherData(lat: Double, lon: Double, localizedCityName: String?) {
-        weatherService.fetchForecast(lat: lat, lon: lon) { [weak self] result in
-            switch result {
-            case .success(let response):
-                let hourly = self?.buildHourlyForecast(from: response.forecast.forecastday) ?? []
-                let data = WeatherData(
-                    location: response.location,
-                    current: response.current,
-                    hourlyForecast: hourly,
-                    dailyForecast: response.forecast.forecastday,
-                    localizedCityName: localizedCityName
-                )
-                self?.state = .loaded(data)
+            // Run API call and reverse geocoding in parallel
+            var forecastResult: Result<ForecastResponse, WeatherError>?
+            var cityName: String?
+            let group = DispatchGroup()
 
-            case .failure(let error):
-                self?.state = .error(error.localizedDescription)
+            group.enter()
+            self?.weatherService.fetchForecast(lat: lat, lon: lon) { result in
+                forecastResult = result
+                group.leave()
+            }
+
+            group.enter()
+            if let location = location {
+                self?.locationService.reverseGeocode(location) { name in
+                    cityName = name
+                    group.leave()
+                }
+            } else {
+                group.leave()
+            }
+
+            group.notify(queue: .main) {
+                guard let result = forecastResult else { return }
+                switch result {
+                case .success(let response):
+                    let hourly = self?.buildHourlyForecast(from: response.forecast.forecastday) ?? []
+                    let data = WeatherData(
+                        location: response.location,
+                        current: response.current,
+                        hourlyForecast: hourly,
+                        dailyForecast: response.forecast.forecastday,
+                        localizedCityName: cityName
+                    )
+                    self?.state = .loaded(data)
+
+                case .failure(let error):
+                    self?.state = .error(error.localizedDescription)
+                }
             }
         }
     }

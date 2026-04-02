@@ -7,17 +7,16 @@ final class LocationService: NSObject {
     static let defaultLongitude: Double = 37.6173
 
     private let manager = CLLocationManager()
-    private let geocoder = CLGeocoder()
-    private var completion: ((Double, Double, String?) -> Void)?
+    private var completion: ((CLLocation?) -> Void)?
 
     override init() {
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
 
-    /// Requests location. Calls completion with coordinates and optional localized city name.
-    func requestLocation(completion: @escaping (Double, Double, String?) -> Void) {
+    /// Requests location. Returns CLLocation (or nil for fallback to Moscow).
+    func requestLocation(completion: @escaping (CLLocation?) -> Void) {
         self.completion = completion
 
         switch manager.authorizationStatus {
@@ -26,8 +25,15 @@ final class LocationService: NSObject {
         case .authorizedWhenInUse, .authorizedAlways:
             manager.requestLocation()
         default:
-            completion(Self.defaultLatitude, Self.defaultLongitude, nil)
+            completion(nil)
             self.completion = nil
+        }
+    }
+
+    /// Reverse geocodes a location to get the localized city name.
+    func reverseGeocode(_ location: CLLocation, completion: @escaping (String?) -> Void) {
+        CLGeocoder().reverseGeocodeLocation(location) { placemarks, _ in
+            completion(placemarks?.first?.locality)
         }
     }
 }
@@ -35,21 +41,12 @@ final class LocationService: NSObject {
 extension LocationService: CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let location = locations.first else {
-            completion?(Self.defaultLatitude, Self.defaultLongitude, nil)
-            return
-        }
-        let lat = location.coordinate.latitude
-        let lon = location.coordinate.longitude
-        geocoder.reverseGeocodeLocation(location) { [weak self] placemarks, _ in
-            let cityName = placemarks?.first?.locality
-            self?.completion?(lat, lon, cityName)
-            self?.completion = nil
-        }
+        completion?(locations.first)
+        completion = nil
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        completion?(Self.defaultLatitude, Self.defaultLongitude, nil)
+        completion?(nil)
         completion = nil
     }
 
@@ -58,7 +55,7 @@ extension LocationService: CLLocationManagerDelegate {
         case .authorizedWhenInUse, .authorizedAlways:
             manager.requestLocation()
         case .denied, .restricted:
-            completion?(Self.defaultLatitude, Self.defaultLongitude, nil)
+            completion?(nil)
             completion = nil
         default:
             break
