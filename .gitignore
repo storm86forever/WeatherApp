@@ -1,2 +1,5 @@
 # Secrets
 WeatherApp/WeatherApp/Configuration/Secrets.xcconfig
+
+# Docs
+docs/
